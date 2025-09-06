@@ -1,0 +1,298 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reaction Tester — F1-style (Lights-out)</title>
+  <style>
+    :root{
+      --bg:#f8fafc;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#2563eb;
+      --danger:#7f1d1d;
+      --glass: rgba(2,6,23,0.03);
+      --radius:20px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+
+    html,body{height:100%;}
+    body{margin:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--bg) 0%, #ffffff 100%);color:#0f1724}
+
+    .wrap{width:min(1300px,98vw);padding:44px;border-radius:22px;background:var(--card);box-shadow:0 18px 60px rgba(15,23,36,0.06)}
+
+    header{display:flex;align-items:center;gap:20px;margin-bottom:28px}
+    h1{font-size:34px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:16px}
+
+    .stage{display:grid;grid-template-columns:1fr 380px;gap:34px;align-items:center}
+
+    .board{background:linear-gradient(180deg, #ffffff, #fbfdff);border-radius:16px;padding:36px;display:flex;flex-direction:column;align-items:center;gap:22px;border:1px solid rgba(15,23,36,0.04)}
+
+    .lights{display:flex;gap:22px}
+    .light{width:140px;height:140px;border-radius:50%;background:var(--glass);box-shadow:inset 0 -10px 22px rgba(0,0,0,0.06);display:grid;place-items:center;transition:transform .18s ease, background-color .18s ease, box-shadow .18s ease, opacity .28s ease}
+    .light.on{transform:translateY(-8px) scale(1.02);box-shadow:0 18px 44px rgba(37,99,235,0.06);opacity:1}
+    .light.off{opacity:0.18;transform:scale(.98);}
+
+    .light.red.on{background:linear-gradient(180deg,#b91c1c,#7f1d1d);box-shadow:0 18px 44px rgba(127,29,29,0.14)}
+    .status{font-size:96px;letter-spacing:0.02em;font-weight:800;margin-top:8px}
+    .status.sub{font-size:18px;font-weight:700;color:var(--muted);margin-top:6px}
+
+    .sidebar{background:linear-gradient(180deg,#ffffff,#fbfbff);padding:24px;border-radius:16px;border:1px solid rgba(15,23,36,0.04)}
+    .bigtime{font-size:96px;font-weight:900;text-align:center;color:#0b1220}
+    .best{color:var(--muted);font-size:15px;text-align:center;margin-top:8px}
+
+    .controls{display:flex;gap:12px;margin-top:20px;justify-content:center}
+    button{appearance:none;border:0;padding:14px 18px;border-radius:14px;background:#f1f5f9;color:inherit;font-weight:800;cursor:pointer;box-shadow:0 10px 26px rgba(15,23,36,0.04)}
+    button.primary{background:linear-gradient(90deg,var(--accent),#1e40af);color:#fff;padding:16px 20px}
+    button.ghost{background:transparent;border:1px solid rgba(15,23,36,0.06)}
+
+    footer{margin-top:28px;color:var(--muted);font-size:14px;display:flex;justify-content:space-between;align-items:center}
+
+    @media (max-width:1100px){
+      .stage{grid-template-columns:1fr}
+      .lights{gap:18px}
+      .light{width:120px;height:120px}
+      .status{font-size:72px}
+      .bigtime{font-size:72px}
+    }
+    @media (max-width:600px){
+      .light{width:100px;height:100px}
+      .status{font-size:48px}
+      .bigtime{font-size:48px}
+    }
+
+  </style>
+</head>
+<body>
+  <main class="wrap" role="main">
+    <header>
+      <div>
+        <h1>Reaction Tester</h1>
+        <p class="lead">Like an F1 start: lights come on to full, hold, then go out together — react when they vanish.</p>
+      </div>
+    </header>
+
+    <section class="stage">
+
+      <div class="board" id="board">
+        <div class="lights" aria-hidden="true">
+          <div class="light red" data-index="0" id="light-0"></div>
+          <div class="light red" data-index="1" id="light-1"></div>
+          <div class="light red" data-index="2" id="light-2"></div>
+          <div class="light red" data-index="3" id="light-3"></div>
+          <div class="light red" data-index="4" id="light-4"></div>
+        </div>
+
+        <div style="text-align:center">
+          <div class="status" id="status">Tap/click when you're ready</div>
+          <div class="status sub" id="substatus">Wait for the lights to reach full, then vanish...</div>
+        </div>
+
+        <div style="display:flex;gap:12px;margin-top:18px">
+          <button id="action" class="primary" aria-controls="status">Ready</button>
+          <button id="reset" class="ghost">Reset best</button>
+        </div>
+
+        <div style="margin-top:14px;font-size:15px;color:var(--muted)">
+          Controls: Click / Tap / Space / Enter. Premature taps count as a false start.
+        </div>
+      </div>
+
+      <aside class="sidebar" aria-label="score panel">
+        <div class="bigtime" id="time">00.000</div>
+        <div class="best">Best: <span id="best">--</span></div>
+
+        <div class="controls">
+          <button id="share">Share</button>
+          <button id="explain">How it works</button>
+        </div>
+
+        <div style="margin-top:14px;color:var(--muted);font-size:15px" aria-live="polite" id="message">Ready</div>
+      </aside>
+
+    </section>
+
+    <footer>
+      <div style="opacity:.9">Developed by Subhra Bishal Das · All rights reserved.</div>
+      <div style="opacity:.7">Local best saved in browser</div>
+    </footer>
+  </main>
+
+  <script>
+ 
+    const lightCount = 5;
+    const lights = Array.from({length: lightCount}, (_,i)=>document.getElementById('light-'+i));
+    const status = document.getElementById('status');
+    const substatus = document.getElementById('substatus');
+    const actionBtn = document.getElementById('action');
+    const timeEl = document.getElementById('time');
+    const bestEl = document.getElementById('best');
+    const resetBtn = document.getElementById('reset');
+    const messageEl = document.getElementById('message');
+
+    let phase = 'idle'; 
+    let startTs = 0, endTs=0;
+    let waitTimeout = null;
+    let lightTimers = [];
+
+   
+    const lightOnInterval = 300; 
+    const holdMin = 300; 
+    const holdMax = 900; 
+
+    
+    const BEST_KEY = 'reaction_best_v1';
+    function getBest(){ return parseFloat(localStorage.getItem(BEST_KEY)) || null }
+    function setBest(val){ localStorage.setItem(BEST_KEY, String(val)) }
+
+    
+    function fmt(ms){
+      if(ms===null||ms===undefined) return '00.000';
+      const s = Math.floor(ms/1000);
+      const m = Math.floor(ms%1000);
+      return `${String(s).padStart(2,'0')}.${String(m).padStart(3,'0')}`;
+    }
+
+    function updateBestUI(){
+      const b = getBest();
+      bestEl.textContent = b ? fmt(Math.round(b)) : '--';
+    }
+    updateBestUI();
+
+    
+    function resetLights(){
+      lights.forEach(l=>{ l.classList.remove('on','off','danger'); l.classList.add('red'); });
+    }
+    resetLights();
+
+    
+    function readyPressed(){
+      if(phase !== 'idle' && phase !== 'finished') return;
+      phase = 'lighting';
+      status.textContent = 'Get ready...';
+      substatus.textContent = 'Lights will come on to full';
+      messageEl.textContent = 'Watching lights...';
+      actionBtn.textContent = 'Running';
+
+      clearAllTimers();
+      lights.forEach(l=>{ l.classList.remove('on','off','danger'); });
+
+    
+      const initialDelay = 400 + Math.floor(Math.random()*600);
+
+      waitTimeout = setTimeout(()=>{
+      
+        let i = 0;
+        function lightStep(){
+          if(i < lights.length){
+            lights[i].classList.add('on');
+            lights[i].classList.remove('off');
+            i++;
+            lightTimers.push(setTimeout(lightStep, lightOnInterval));
+          } else {
+        
+            phase = 'holding';
+            substatus.textContent = 'All lights ON — hold';
+          
+            const hold = holdMin + Math.floor(Math.random()*(holdMax-holdMin));
+            lightTimers.push(setTimeout(()=>{
+            
+              lights.forEach(l=>{ l.classList.remove('on'); l.classList.add('off'); });
+           
+              startTs = performance.now();
+              phase = 'running';
+              status.textContent = '';
+              substatus.textContent = 'React now!';
+              messageEl.textContent = 'Go!';
+            }, hold));
+          }
+        }
+        lightStep();
+      }, initialDelay);
+    }
+
+    function clearAllTimers(){
+      if(waitTimeout) { clearTimeout(waitTimeout); waitTimeout = null }
+      lightTimers.forEach(t=>clearTimeout(t)); lightTimers = [];
+    }
+
+    function recordTap(){
+      const now = performance.now();
+      
+      if(phase === 'lighting' || phase === 'holding'){
+        clearAllTimers();
+        lights.forEach(l=>{ l.classList.remove('on'); l.classList.add('off','danger'); });
+        status.textContent = 'Jump Start!';
+        substatus.textContent = 'Too early';
+        messageEl.textContent = 'You jumped the gun — try again.';
+        timeEl.textContent = '—';
+        phase = 'finished';
+        actionBtn.textContent = 'Ready';
+        return;
+      }
+      if(phase === 'running'){
+        endTs = now;
+        const delta = endTs - startTs;
+        timeEl.textContent = fmt(Math.round(delta));
+        status.textContent = 'Result';
+        substatus.textContent = fmt(Math.round(delta));
+        messageEl.textContent = 'Nice!';
+        phase = 'finished';
+        actionBtn.textContent = 'Ready';
+
+        const best = getBest();
+        if(!best || delta < best){
+          setBest(delta);
+          updateBestUI();
+          messageEl.textContent = 'New best!';
+        }
+        return;
+      }
+      if(phase === 'idle' || phase === 'finished'){
+        
+        clearAllTimers();
+        resetLights();
+        timeEl.textContent = '00.000';
+        status.textContent = 'Tap/click when you\'re ready';
+        substatus.textContent = 'Wait for the lights to reach full then vanish...';
+        actionBtn.textContent = 'Ready';
+        messageEl.textContent = 'Ready';
+        phase = 'idle';
+      }
+    }
+
+    
+    actionBtn.addEventListener('click', ()=>{ if(phase === 'idle' || phase === 'finished') readyPressed(); });
+
+    document.getElementById('board').addEventListener('pointerdown', (ev)=>{ ev.preventDefault(); if(phase === 'idle') readyPressed(); else recordTap(); }, {passive:false});
+
+    window.addEventListener('keydown', (e)=>{
+      if(e.code === 'Space' || e.code === 'Enter'){
+        e.preventDefault();
+        if(phase === 'idle' || phase === 'finished') readyPressed(); else recordTap();
+      }
+    });
+
+  
+    resetBtn.addEventListener('click', ()=>{ localStorage.removeItem(BEST_KEY); updateBestUI(); messageEl.textContent = 'Best cleared'; });
+
+    
+    document.getElementById('share').addEventListener('click', async ()=>{
+      const text = `My reaction time: ${timeEl.textContent} — best ${bestEl.textContent}`;
+      try{ await navigator.clipboard.writeText(text); messageEl.textContent = 'Result copied to clipboard'; }catch(e){ messageEl.textContent = 'Copy failed'; }
+    });
+
+   
+    document.getElementById('explain').addEventListener('click', ()=>{
+      alert('Sequence: lights come on one-by-one to full, they hold for a short random time, then all go out together — the timer starts at that instant (F1 lights-out style). Premature taps are false starts.');
+    });
+
+    
+    window.addEventListener('touchstart', ()=>{}, {passive:true});
+    window.addEventListener('beforeunload', ()=>{ clearAllTimers(); });
+
+  </script>
+</body>
+</html>
